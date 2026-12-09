@@ -26,17 +26,22 @@ def read_title(db, session_id, new_title):
     return current[1]
 
 
+def prepare_title(title, *, generated=False):
+    invisible = r"[\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ufffc\ufff9-\ufffb]"
+    normalized = " ".join(title.split())
+    if (not normalized or (not generated and title != normalized) or re.search(invisible, title)
+            or any(unicodedata.category(char) in {"Cc", "Cs"} for char in title)):
+        raise ValueError("Hermes cannot preserve this title's whitespace or invisible characters")
+    return normalized
+
+
 def rename(title):
     sid = os.environ.get("HERMES_SESSION_ID", "")
     home = os.environ.get("HERMES_HOME")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", sid) or not home or not Path(home).is_absolute():
         raise ValueError("Trusted current HERMES_SESSION_ID and absolute HERMES_HOME are required")
-    # Reject titles the host would normalize before writing, so an explicit
-    # title is either preserved or not applied at all.
-    invisible = r"[\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ufffc\ufff9-\ufffb]"
-    if (not title or title != " ".join(title.split()) or re.search(invisible, title)
-            or any(unicodedata.category(char) in {"Cc", "Cs"} for char in title)):
-        raise ValueError("Hermes cannot preserve this title's whitespace or invisible characters")
+    # Reject an explicit title the host would modify; never rewrite it here.
+    prepare_title(title)
     db = (Path(home) / "state.db").resolve()
     before = read_title(db, sid, title)
     if before == title:
@@ -57,9 +62,14 @@ def rename(title):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--title", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--title", help="Apply a title verbatim, then verify the current session")
+    mode.add_argument("--prepare-generated-title", help="Preview Hermes-compatible spacing without accessing a session")
     args = parser.parse_args()
     try:
+        if args.prepare_generated_title is not None:
+            print(prepare_title(args.prepare_generated_title, generated=True))
+            return 0
         status, sid = rename(args.title)
     except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError) as exc:
         print(f"session-name: {exc}", file=sys.stderr)

@@ -31,7 +31,7 @@ npx skills@1.7.4 add . --skill session-name -g -a universal -y
 
 ### 腾讯 WorkBuddy
 
-从 [v0.0.1 发布页](https://github.com/BorisZhangYYY/session-name/releases/tag/v0.0.1) 下载 `session-name-v0.0.1-workbuddy.zip`。打开桌面端的 **专家·技能·连接器 → 技能 → 添加技能 → 上传技能**，导入 ZIP。只在当前项目使用时，也可放入[官方项目技能目录](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Project) `.codebuddy/skills/session-name/`。
+从 [v0.0.2 发布页](https://github.com/BorisZhangYYY/session-name/releases/tag/v0.0.2) 下载 `session-name-v0.0.2-workbuddy.zip`。打开桌面端的 **专家·技能·连接器 → 技能 → 添加技能 → 上传技能**，导入 ZIP。只在当前项目使用时，也可放入[官方项目技能目录](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Project) `.codebuddy/skills/session-name/`。
 
 也可以在本地生成 ZIP；它不包含其他宿主的改名脚本和个人配置：
 

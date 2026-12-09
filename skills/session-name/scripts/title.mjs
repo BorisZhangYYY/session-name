@@ -68,7 +68,7 @@ function calendarDate(date) {
 try {
   const [command, ...args] = process.argv.slice(2);
   if (!args.length && command === '--help') {
-    console.log('Usage: node scripts/title.mjs config | format --topic TOPIC [--type TYPE] [--date YYYYMMDD]');
+    console.log('Usage: node scripts/title.mjs config | format --topic=TOPIC [--type=TYPE] [--date=YYYYMMDD]');
   } else if (command === 'config' && !args.length) {
     console.log(JSON.stringify(config(), null, 2));
   } else if (command === 'format') {

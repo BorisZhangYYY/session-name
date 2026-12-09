@@ -4,6 +4,8 @@ Use only the section for the actual host, not an agent mentioned in the conversa
 
 ## Hermes Agent
 
+For generated titles, pass the formatted title to `python3 '<skill-dir>/scripts/hermes.py' --prepare-generated-title='<formatted title>'`. This collapses repeated whitespace and prints the prepared title without accessing or changing a session. Use that title for both preview and application. If preparation rejects a title, generate a different one or explain the limitation. Skip this step for an explicit user title: it must be preserved verbatim or not applied.
+
 Run `python3 <skill-dir>/scripts/hermes.py --title='Exact title'` on the local host with the `hermes` CLI available. The script requires the host-provided `HERMES_SESSION_ID` and the owning profile’s absolute `HERMES_HOME`. It checks for an exact row and title collisions, calls `hermes sessions rename`, then independently queries the same ID in `state.db` in read-only mode. If the runtime uses a different ID, resolve it only through the host’s own current-session capability, or report a suggestion. If the system Python cannot read the SQLite store, use a newer Python/SQLite build or the one bundled with Hermes; never change the database's journal mode to make this script work. It refuses reserved `Bot Chat` titles.
 
 ## OpenClaw

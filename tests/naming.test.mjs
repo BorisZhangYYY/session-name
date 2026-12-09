@@ -30,6 +30,15 @@ test('built-in bugfix category renders a searchable title without a date', (t) =
   assert.equal(result.stdout.trim(), '[bugfix] 修复登录超时');
 });
 
+test('help documents the equals form for a topic starting with a dash', (t) => {
+  const help = run(t, ['--help']);
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /--topic=TOPIC/);
+  const result = run(t, ['format', '--type=docs', '--topic=--help 参数说明']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), '[docs] --help 参数说明');
+});
+
 test('user categories extend defaults and date supports the legacy format', (t) => {
   const result = run(t, ['format', '--type', 'research', '--topic', 'Agent 压测', '--date', '20261125'], {
     prefixes: { research: 'A research investigation' }, template: '{date}-{topic}',
@@ -38,14 +47,24 @@ test('user categories extend defaults and date supports the legacy format', (t) 
   assert.equal(result.stdout.trim(), '20261125-Agent 压测');
 });
 
-test('removing a category makes it unavailable without removing other defaults', (t) => {
-  const config = { prefixes: { feat: null, research: 'Explore a question' } };
+test('effective categories honor removed, added, and redefined defaults', (t) => {
+  const config = {
+    prefixes: { feat: null, build: 'Add a new capability.', discuss: 'Weigh deployment options.' },
+  };
   const result = run(t, ['config'], config);
   assert.equal(result.status, 0, result.stderr);
   const resolved = JSON.parse(result.stdout);
   assert.equal('feat' in resolved.prefixes, false);
   assert.ok(resolved.prefixes.learn);
-  assert.equal(resolved.prefixes.research, 'Explore a question');
+  assert.equal(resolved.prefixes.discuss, config.prefixes.discuss);
+  assert.equal(resolved.prefixes.build, config.prefixes.build);
+  const disabled = run(t, ['format', '--type=feat', '--topic=Add preview'], config);
+  assert.equal(disabled.status, 1);
+  assert.match(disabled.stderr, /Unknown category: feat/);
+  assert.equal(disabled.stdout, '');
+  const custom = run(t, ['format', '--type=build', '--topic=Add preview'], config);
+  assert.equal(custom.status, 0, custom.stderr);
+  assert.equal(custom.stdout.trim(), '[build] Add preview');
 });
 
 test('unknown category fails closed and prints no title', (t) => {

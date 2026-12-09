@@ -44,7 +44,7 @@ async function rename(threadId, name) {
   }
   const timer = setTimeout(() => fail(new Error('Codex app-server timed out')), 20_000);
   try {
-    await call('initialize', { clientInfo: { name: 'session-name', version: '0.0.1' } });
+    await call('initialize', { clientInfo: { name: 'session-name', version: '0.0.2' } });
     send({ method: 'initialized' });
     if (await read() === name) return 'unchanged';
     await call('thread/name/set', { threadId, name });

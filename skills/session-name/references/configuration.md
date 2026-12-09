@@ -20,4 +20,4 @@ Example `references/config.json`:
 
 - New names extend the defaults, strings replace an existing description, and `null` disables a category. Names use lowercase ASCII letters or digits with optional hyphens. `defaultType` must name an enabled category.
 - `{type}` is the category key, `{topic}` the required topic, and `{date}` the local calendar date (`YYYYMMDD`). Use `"template": "{date}-{topic}"` for the old format, or `"[{type}] {date} {topic}"` to show both.
-- `node scripts/title.mjs config` shows the effective settings. `node scripts/title.mjs format --type bugfix --topic '修复登录超时'` previews the title without changing any session.
+- `node scripts/title.mjs config` shows the enabled categories and their effective descriptions, including any changes to built-ins. `node scripts/title.mjs format --type='bugfix' --topic='修复登录超时'` previews the title without changing any session. Keep the `--topic=value` form when a topic starts with a dash (for example, `--topic='--help flags'`).

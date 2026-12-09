@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.2
+
+- Use the `--topic=value` form so topics starting with a dash format correctly.
+- Prepare generated titles for Hermes without touching a session. Normalize whitespace only for generated titles; explicit titles are still preserved verbatim or rejected before a write.
+- Choose among enabled categories using their effective descriptions, including redefined built-ins.
+
 ## v0.0.1 — Initial release
 
 - Name the current Agent session by its main topic. The default format is `[type] topic`, with nine built-in categories including `bugfix`, `feat`, `discuss`, and `learn`.

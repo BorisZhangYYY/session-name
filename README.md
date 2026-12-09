@@ -31,7 +31,7 @@ A shared copy already present at `~/.agents/skills/session-name/` does not need 
 
 ### Tencent WorkBuddy
 
-Download `session-name-v0.0.1-workbuddy.zip` from the [v0.0.1 release](https://github.com/BorisZhangYYY/session-name/releases/tag/v0.0.1). In the desktop app, go to **Experts, Skills & Connectors → Skills → Add Skill → Upload Skill** and import the ZIP. For project-scoped use, the [documented project path](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Project) is `.codebuddy/skills/session-name/`.
+Download `session-name-v0.0.2-workbuddy.zip` from the [v0.0.2 release](https://github.com/BorisZhangYYY/session-name/releases/tag/v0.0.2). In the desktop app, go to **Experts, Skills & Connectors → Skills → Add Skill → Upload Skill** and import the ZIP. For project-scoped use, the [documented project path](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Project) is `.codebuddy/skills/session-name/`.
 
 To build the ZIP locally (it excludes other hosts' rename scripts and personal settings):
 
