@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.0.3
+
+- Mark forked sessions in the title with a fork number: `#1 [type] topic` for the first fork of a session, `#2` for the second, `#1.1` for a fork of the first fork, `#1.1.1` for the next level. The category and topic still describe what the fork itself does.
+- Detect forks on Hermes with `hermes.py --fork-info`, a read-only query that reports whether the current session is a fork and its number. It follows compression and `/reset` continuations, ignores delegate subagents, and fails instead of guessing when the lineage is inconsistent.
+- Detect forks on Claude Code with `claude-code.py --fork-info`, which reads only the session transcript. It recognizes the Agent SDK's `forkedFrom.sessionId` and the CLI's `requestSessionId` on copied assistant rows, takes the deepest origin as the parent of a fork of a fork, and needs no SDK.
+- Detect forks on Codex with `codex.mjs --fork-info`, which uses the documented `forkedFromId` from `thread/read` and pages `thread/list` to number the forks. Spawned subagent threads are not forks, and ephemeral forks cannot be numbered.
+- Detect forks on OpenClaw through the session row's `forkSource` and `forkedFromParent`, verified on a disposable loopback gateway (2026.12.18). DSH records `parentSessionId` on its session rows and WorkBuddy can fork tasks, but neither exposes the lineage to the skill, so it asks for the number there.
+- Format fork titles with `title.mjs format --fork='1.2'` and configure the layout with `forkTemplate` (default `#{fork} [{type}] {topic}`). `{fork}` is rejected in `template`, so a normal title never carries a fork number.
+
 ## v0.0.2
 
 - Use the `--topic=value` form so topics starting with a dash format correctly.

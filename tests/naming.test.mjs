@@ -108,3 +108,55 @@ test('explicit day must be a valid calendar date', (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /valid YYYYMMDD calendar date/);
 });
+
+test('a fork session renders its fork number before the category', (t) => {
+  const first = run(t, ['format', '--type=feat', '--topic=支持自定义会话前缀', '--fork=1']);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stdout.trim(), '#1 [feat] 支持自定义会话前缀');
+  const nested = run(t, ['format', '--type=bugfix', '--topic=修复登录超时', '--fork=1.2.1']);
+  assert.equal(nested.status, 0, nested.stderr);
+  assert.equal(nested.stdout.trim(), '#1.2.1 [bugfix] 修复登录超时');
+});
+
+test('a fork number must be a dotted path of positive integers', (t) => {
+  for (const fork of ['0', '01', '1.', '.1', '1..2', '1.0', 'a', '', '-1', '1 2', '#1']) {
+    const result = run(t, ['format', '--topic=主题', `--fork=${fork}`]);
+    assert.notEqual(result.status, 0, fork);
+    assert.match(result.stderr, /fork must be/i);
+    assert.equal(result.stdout, '', fork);
+  }
+});
+
+test('forkTemplate is configurable and must keep the fork number and topic', (t) => {
+  const suffix = run(t, ['format', '--type=docs', '--topic=参数说明', '--fork=2'], {
+    forkTemplate: '[{type}] {topic} #{fork}',
+  });
+  assert.equal(suffix.status, 0, suffix.stderr);
+  assert.equal(suffix.stdout.trim(), '[docs] 参数说明 #2');
+  const dated = run(t, ['format', '--topic=主题', '--fork=1.1', '--date=20261223'], {
+    forkTemplate: '#{fork} [{type}] {date} {topic}',
+  });
+  assert.equal(dated.status, 0, dated.stderr);
+  assert.equal(dated.stdout.trim(), '#1.1 [discuss] 20261223 主题');
+  const missing = run(t, ['format', '--topic=主题', '--fork=1'], { forkTemplate: '[{type}] {topic}' });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /forkTemplate must include \{fork\} and \{topic\}/);
+  assert.equal(missing.stdout, '');
+  const unknown = run(t, ['format', '--topic=主题', '--fork=1'], { forkTemplate: '#{fork} [{typo}] {topic}' });
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /unknown forkTemplate placeholder/i);
+  assert.equal(unknown.stdout, '');
+});
+
+test('a normal template cannot carry a fork number', (t) => {
+  const result = run(t, ['format', '--topic=主题'], { template: '#{fork} {topic}' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /unknown template placeholder/i);
+  assert.equal(result.stdout, '');
+});
+
+test('effective config exposes the fork template', (t) => {
+  const result = run(t, ['config']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).forkTemplate, '#{fork} [{type}] {topic}');
+});

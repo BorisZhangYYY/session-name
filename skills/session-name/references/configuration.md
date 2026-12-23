@@ -9,6 +9,7 @@ Example `references/config.json`:
 ```json
 {
   "template": "[{type}] {topic}",
+  "forkTemplate": "#{fork} [{type}] {topic}",
   "defaultType": "research",
   "prefixes": {
     "research": "Design experiments and validate hypotheses.",
@@ -20,4 +21,5 @@ Example `references/config.json`:
 
 - New names extend the defaults, strings replace an existing description, and `null` disables a category. Names use lowercase ASCII letters or digits with optional hyphens. `defaultType` must name an enabled category.
 - `{type}` is the category key, `{topic}` the required topic, and `{date}` the local calendar date (`YYYYMMDD`). Use `"template": "{date}-{topic}"` for the old format, or `"[{type}] {date} {topic}"` to show both.
-- `node scripts/title.mjs config` shows the enabled categories and their effective descriptions, including any changes to built-ins. `node scripts/title.mjs format --type='bugfix' --topic='修复登录超时'` previews the title without changing any session. Keep the `--topic=value` form when a topic starts with a dash (for example, `--topic='--help flags'`).
+- `forkTemplate` renders a forked session and defaults to `"#{fork} [{type}] {topic}"`. It must contain `{fork}` and `{topic}` and may also use `{type}` and `{date}`; `{fork}` is not allowed in `template`, so a normal title never carries a fork number. `{fork}` is the fork number path: the first fork of a session is `1`, the second `2`, a fork of the first fork is `1.1`, then `1.1.1`, and so on. Set `"forkTemplate": "[{type}] {topic} #{fork}"` to move the number to the end.
+- `node scripts/title.mjs config` shows the enabled categories and their effective descriptions, including any changes to built-ins. `node scripts/title.mjs format --type='bugfix' --topic='Fix login timeouts'` previews the title without changing any session, and adding `--fork='1.2'` previews the forked title. Keep the `--topic=value` form when a topic starts with a dash (for example, `--topic='--help flags'`).

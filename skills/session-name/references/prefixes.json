@@ -1,5 +1,6 @@
 {
   "template": "[{type}] {topic}",
+  "forkTemplate": "#{fork} [{type}] {topic}",
   "defaultType": "discuss",
   "prefixes": {
     "bugfix": "Investigate or fix an unexpected failure or regression.",

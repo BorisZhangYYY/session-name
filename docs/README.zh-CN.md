@@ -9,15 +9,20 @@
 - `[discuss] 比较会话存储方案`
 - `[learn] 了解 Codex App Server`
 
+fork 出来的会话会在前面带上 fork 编号，一眼就能分清分支：
+
+- `#1 [feat] 支持自定义会话前缀`：某个会话的第 1 个 fork
+- `#2 [bugfix] 修复登录超时`：同一会话的第 2 个 fork
+- `#1.1 [docs] 补充 fork 编号说明`：第 1 个 fork 的 fork
+- `#1.1.1 [ops] 部署 fork 版本`：再往下一层
+
 ## 安装
 
-**Hermes Agent、OpenClaw、Claude Code、Codex**：克隆或下载本仓库，在仓库根目录使用 [Skills CLI](https://github.com/vercel-labs/skills) 安装。推荐 Node.js 22 或更新版本：
+**Hermes Agent、OpenClaw、Claude Code、Codex**：克隆或下载本仓库，在仓库根目录使用 [Skills CLI](https://github.com/vercel-labs/skills) 安装。推荐 Node.js 22 或更新版本，如：
 
 ```sh
-npx skills@1.7.4 add . --skill session-name -g -a hermes-agent openclaw claude-code codex -y
+npx skills@1.7.4 add . --skill session-name -g -a hermes-agent -y
 ```
-
-不使用的 Agent 可以从命令中去掉。CLI 安装的是完整的 `skills/session-name/` 目录，`-a` 只选择安装位置，不裁剪适配器，也不会执行脚本或安装其依赖。使用 Hermes 自定义 Profile 时，可将技能复制到该 Profile 的 `$HERMES_HOME/skills/`；如果已在分类目录下安装过，建议原位更新，避免重复安装。
 
 ### DeepSeek Harness（DSH）
 
@@ -31,7 +36,7 @@ npx skills@1.7.4 add . --skill session-name -g -a universal -y
 
 ### 腾讯 WorkBuddy
 
-从 [v0.0.2 发布页](https://github.com/BorisZhangYYY/session-name/releases/tag/v0.0.2) 下载 `session-name-v0.0.2-workbuddy.zip`。打开桌面端的 **专家·技能·连接器 → 技能 → 添加技能 → 上传技能**，导入 ZIP。只在当前项目使用时，也可放入[官方项目技能目录](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Project) `.codebuddy/skills/session-name/`。
+从 [v0.0.3 发布页](https://github.com/BorisZhangYYY/session-name/releases/tag/v0.0.3) 下载 `session-name-v0.0.3-workbuddy.zip`。打开桌面端的 **专家·技能·连接器 → 技能 → 添加技能 → 上传技能**，导入 ZIP。只在当前项目使用时，也可放入[官方项目技能目录](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Project) `.codebuddy/skills/session-name/`。
 
 也可以在本地生成 ZIP；它不包含其他宿主的改名脚本和个人配置：
 
@@ -43,20 +48,20 @@ python3 tools/package_workbuddy.py session-name-workbuddy.zip
 
 对 Agent 说「给当前会话起个名字」，或在支持的宿主中输入 `/session-name`。说「只推荐，先别改」只会得到建议；指定完整标题则不套模板。能验证写入结果时，技能会报告已应用的标题，并给出 1～2 个未应用的备选名。
 
+在 Hermes、Claude Code、Codex 上，技能会只读宿主自己的存储来判断当前会话是不是 fork，并沿 fork 链编号：某个会话的 fork 是 `1`、`2`、`3`，第 1 个 fork 的 fork 是 `1.1`、`1.2`，再往下是 `1.1.1`。类别和主题仍然按这个 fork 自己做的事来写。OpenClaw 读取会话行的 `forkSource`。DSH 和 WorkBuddy 也有 fork 功能，但暂不支持自动判断 fork 状态。
+
 | Agent | 改名方式 |
 | --- | --- |
-| Hermes Agent | 通过官方 `hermes sessions rename` 命令写入，再读回同一会话。 |
+| Hermes Agent | 通过官方 `hermes sessions rename` 命令写入，再读回同一会话；只读 `state.db` 识别 fork 及其编号。 |
 | OpenClaw | 在权限允许时，通过原生会话工具修改并读回当前会话标签。 |
 | Claude Code | 通过 Claude Agent SDK 改名并读回本地会话；需在适配器使用的 Python 环境中另装 SDK（`python -m pip install claude-agent-sdk==0.2.189`）。 |
 | Codex | 通过本地 Codex App Server 改名并读回当前线程。 |
 | DeepSeek Harness | 默认给建议；已有可信的当前会话工具（如可选的 `set_session_title`）时才尝试应用。 |
 | 腾讯 WorkBuddy | 生成标题，由用户在当前任务的「重命名」菜单中应用。 |
 
-依赖和读回条件详见[宿主说明](../skills/session-name/references/hosts.md)。Hermes、Claude Code、Codex 已对隔离会话实测；OpenClaw 已验证网关层，DSH 桌面端加载和 WorkBuddy 桌面端导入未做端到端验证。
-
 ## 自定义
 
-在已安装的技能目录中创建 `references/config.json`，可新增或禁用分类、选择回退分类，以及修改标题模板。比如设为 `"template": "{date}-{topic}"` 可恢复日期格式。没有配置时使用[内置默认值](../skills/session-name/references/prefixes.json)。如安装器会替换整个技能目录，请在升级前备份配置。具体示例见[配置指南](../skills/session-name/references/configuration.md)。
+在已安装的技能目录中创建 `references/config.json`，可新增或禁用分类、选择回退分类，以及修改标题模板。比如设为 `"template": "{date}-{topic}"` 可使用日期命名格式，设为 `"forkTemplate": "[{type}] {topic} #{fork}"` 可把 fork 编号挪到末尾。没有配置时使用[内置默认值](../skills/session-name/references/prefixes.json)。**安装器会替换整个技能目录，请在升级前备份配置。具体示例见[配置指南](../skills/session-name/references/configuration.md)。**
 
 ## 仓库结构
 
