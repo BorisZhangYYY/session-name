@@ -12,6 +12,34 @@ UUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 # A copied transcript names the session its rows came from in one of these fields.
 MARKERS = (b'"forkedFrom"', b'"requestSessionId"')
 MAX_LINEAGE = 64
+MESSAGE_TYPES = {"user", "assistant"}
+PREVIEW_CHARS = 200
+# Fork number, category and date decorations in front of a topic.
+TOPIC_PREFIX = re.compile(r"^(?:#\d+(?:\.\d+)*\s+|\[[^\]]+\]\s+|\d{8}[-\s]+)")
+
+
+def topic_of(title):
+    """The topic of a title: fork number, category and date decorations removed, casefolded."""
+    text = " ".join((title or "").split()).casefold()
+    while True:
+        stripped = TOPIC_PREFIX.sub("", text, count=1).strip()
+        if stripped == text:
+            return text
+        text = stripped
+
+
+def restates_ancestor(title, ancestors):
+    """The ancestor title a generated fork title merely restates, or None when it names its own branch."""
+    topic = topic_of(title)
+    if not topic:
+        return None
+    for ancestor in ancestors:
+        other = topic_of(ancestor)
+        if not other:
+            continue
+        if topic == other or topic in other or other in topic:
+            return ancestor
+    return None
 
 
 def _session_id():
@@ -111,10 +139,14 @@ def _created(path):
     return getattr(stat, "st_birthtime", None) or stat.st_mtime
 
 
-def _dir_forks(directory):
-    """{parent session id: [(created, session id)]} for every forked transcript in one project directory."""
+def _all_forks():
+    """{parent session id: [(created, session id)]} for every forked transcript in the store.
+
+    A fork resumed from another working directory is written into that directory's project folder,
+    so siblings are collected store-wide instead of from the parent's folder alone.
+    """
     forks = {}
-    for path in sorted(directory.glob("*.jsonl")):
+    for path in sorted(_projects_dir().glob("*/*.jsonl")):
         own = path.stem
         if not UUID.fullmatch(own) or not _has_marker(path):
             continue
@@ -122,6 +154,75 @@ def _dir_forks(directory):
         if origins:
             forks.setdefault(_parent(origins), []).append((_created(path), own))
     return forks
+
+
+def _text(entry):
+    """One bounded line of a message row, for recognizing where the fork's own work starts."""
+    message = entry.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        parts = [content]
+    elif isinstance(content, list):
+        parts = [block.get("text", "") for block in content
+                 if isinstance(block, dict) and isinstance(block.get("text"), str)]
+    else:
+        parts = []
+    return " ".join(" ".join(parts).split())[:PREVIEW_CHARS]
+
+
+def _copied_from(entry, own):
+    """The session a copied row came from, or None when the row carries no copy marker."""
+    forked = entry.get("forkedFrom")
+    if isinstance(forked, dict) and isinstance(forked.get("sessionId"), str) and forked["sessionId"] != own:
+        return forked["sessionId"]
+    request = entry.get("requestSessionId")
+    if isinstance(request, str) and request != own:
+        return request
+    return None
+
+
+def own_work(own, chain):
+    """What this fork added after the copied prefix; None when the store cannot tell.
+
+    A fork copies its ancestors' rows with their original `uuid`s, so a row is inherited when its
+    uuid exists in an ancestor transcript or when it carries a copy marker naming another session.
+    Copied user rows carry no marker, which is why the uuid match is the primary signal.
+    """
+    inherited_uuids = set()
+    for ancestor in chain[1:]:
+        try:
+            path = _find_session_file(ancestor)
+        except ValueError:
+            return None
+        for entry in _entries(path):
+            uuid = entry.get("uuid")
+            if isinstance(uuid, str):
+                inherited_uuids.add(uuid)
+    inherited = own_messages = 0
+    first_own = last_own_user = None
+    for entry in _entries(_find_session_file(own)):
+        if entry.get("type") not in MESSAGE_TYPES:
+            continue
+        uuid = entry.get("uuid")
+        copied = _copied_from(entry, own) is not None
+        if not isinstance(uuid, str) and not copied:
+            # Neither signal: this row cannot be told apart from the copied prefix.
+            return None
+        if copied or (isinstance(uuid, str) and uuid in inherited_uuids):
+            inherited += 1
+            continue
+        own_messages += 1
+        row = {"id": uuid, "role": entry.get("type"), "preview": _text(entry)}
+        if first_own is None:
+            first_own = row
+        if entry.get("type") == "user":
+            last_own_user = row
+    return {
+        "inheritedMessages": inherited,
+        "ownMessages": own_messages,
+        "firstOwnMessage": first_own,
+        "lastOwnUserMessage": last_own_user,
+    }
 
 
 def fork_info():
@@ -140,13 +241,11 @@ def fork_info():
         seen.add(parent)
         chain.append(parent)
         current = _scan(_find_session_file(parent), parent)[0]
-    forks_by_dir, segments = {}, []
+    forks_by_parent = _all_forks()
+    segments = []
     for level in range(len(chain) - 1):
         child, parent = chain[level], chain[level + 1]
-        directory = _find_session_file(parent).parent
-        if directory not in forks_by_dir:
-            forks_by_dir[directory] = _dir_forks(directory)
-        siblings = sorted(forks_by_dir[directory].get(parent, []))
+        siblings = sorted(forks_by_parent.get(parent, []))
         ids = [session for _, session in siblings]
         if child not in ids:
             raise ValueError("Fork lineage is inconsistent in this Claude Code store: "
@@ -159,6 +258,11 @@ def fork_info():
         "rootSessionId": chain[-1],
         "title": title,
         "signal": signal,
+        # What the fork is a branch of, so its own topic can be told apart from it.
+        "parentTitle": _scan(_find_session_file(chain[1]), chain[1])[2],
+        "rootTitle": _scan(_find_session_file(chain[-1]), chain[-1])[2],
+        # Where the copied prefix ends and the fork's own work begins; None when undecidable.
+        "ownWork": own_work(own, chain),
     }
 
 
@@ -168,6 +272,8 @@ def main():
     mode.add_argument("--title", help="Apply a title verbatim, then verify the current session")
     mode.add_argument("--fork-info", action="store_true",
                       help="Report whether the current session is a fork and its fork number, without writing")
+    parser.add_argument("--generated-title", action="store_true",
+                        help="With --title: refuse a generated fork title that restates its parent or root title")
     args = parser.parse_args()
     try:
         sid = _session_id()
@@ -185,6 +291,19 @@ def main():
         unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in title
     ):
         parser.error("Title must be a nonempty single line without leading/trailing whitespace or control characters")
+    if args.generated_title:
+        # Fail closed: an unresolvable lineage means the ancestors cannot be compared at all.
+        try:
+            info = fork_info()
+        except (OSError, ValueError) as exc:
+            print(f"session-name: {exc}", file=sys.stderr)
+            return 1
+        restated = restates_ancestor(title, [info.get("parentTitle"), info.get("rootTitle")]) if info["fork"] else None
+        if restated:
+            print(f'session-name: Generated fork title restates its ancestor title "{restated}"; write a topic '
+                  "that names this fork's own branch, or apply an explicit title without --generated-title",
+                  file=sys.stderr)
+            return 1
     try:
         from claude_agent_sdk import get_session_info, rename_session
     except ImportError:

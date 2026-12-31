@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.0.4
+
+- Add `--generated-title` to the Hermes, Claude Code, and Codex adapters: when a *generated* title is applied to a fork, the adapter resolves the fork's ancestors first and refuses, before any write, a title whose topic merely restates the parent or root topic (equal, or one containing the other, after fork number, category and date decorations are stripped). An explicit user-supplied title is still applied verbatim, without the flag.
+- Number Codex forks that `thread/list` never returns: the adapter falls back to `threads.attached_thread_parent_id` in the newest `state_<n>.sqlite` under `CODEX_HOME`, opened read-only through `node:sqlite`, and keeps only candidates that `thread/read` confirms with the same `forkedFromId` (`numbering: "state-db"`). `path: null` with `numbering: "unlisted"` is reported only when neither source can number the fork.
+- Name a fork from its own branch instead of the history it inherited, on every host that can be read. Hermes, Claude Code, and Codex now report `parentTitle`, `rootTitle`, and `ownWork` (`inheritedMessages`, `ownMessages`, `firstOwnMessage`, `lastOwnUserMessage`), so a fork, a fork of a fork, and their parent no longer end up with the same topic.
+- Hermes recognizes the copied prefix two ways, read-only: a row at or before the fork's own `model_config._fork_after_row_id`, or a row whose `message_uid` also exists in an ancestor session (a fork of a fork copies the whole chain). Only active rows count, and previews are one bounded line.
+- Claude Code recognizes the copied prefix by the source `uuid`s a CLI `--fork-session` fork preserves, plus the `forkedFrom` / `requestSessionId` markers — copied user rows carry no marker there, while an Agent SDK `fork_session()` fork remaps every uuid and marks every copied row. Siblings are collected store-wide, because a fork resumed from another working directory is written into that directory's project folder and was previously unnumberable.
+- Codex reads the fork and its ancestors with `includeTurns: true` and counts an item as inherited when its id (or its turn's id) also exists in an ancestor thread. A fork thread that `thread/list` does not return now reports `"path": null, "numbering": "unlisted"` instead of failing, so the fork can still be named from its own work while the number is asked for.
+- `ownWork` is `null` — never a guess — when the copied prefix cannot be recognized (no usable store, an unreadable ancestor, or a row with neither signal). With `null`, `ownMessages: 0`, or no `ownWork` at all (OpenClaw, DSH, WorkBuddy), the skill asks the user for the topic instead of falling back to the parent or root title.
+
 ## v0.0.3
 
 - Mark forked sessions in the title with a fork number: `#1 [type] topic` for the first fork of a session, `#2` for the second, `#1.1` for a fork of the first fork, `#1.1.1` for the next level. The category and topic still describe what the fork itself does.
